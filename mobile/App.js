@@ -22,9 +22,7 @@ export default function App() {
   const [termo, setTermo] = useState('');
   const [termoBuscado, setTermoBuscado] = useState('');
   const [resultados, setResultados] = useState(null);
-
-  const [mensagemCarregando, setMensagemCarregando] = useState('Buscando os filmes em alta...');
-
+  const [buscando, setBuscando] = useState(false);
   const [filmeSelecionado, setFilmeSelecionado] = useState(null);
 
   useEffect(() => {
@@ -43,21 +41,42 @@ export default function App() {
     carregarFilmes();
   }, []);
 
-  const onBuscar = async () => {
-    setCarregando(true);
-    setMensagemCarregando('Procurando filmes...');
+  useEffect(() => {
+  const busca = termo.trim();
+
+  setBuscando(false);
+
+  if (busca === '') {
+    setResultados(null);
+    setErro(null);
+    return;
+  }
+
+  if (busca.length < 3) {
+    return;
+  }
+
+  let ativa = true;
+
+  const id = setTimeout(async () => {
+    setBuscando(true);
+    setErro(null);
 
     try {
       const result = await backendClient.get('/filmes', {
         params: {
-          busca: termo
+          busca: busca
         }
       });
 
+      if (!ativa) return;
+
       setResultados(result.data);
-      setTermoBuscado(termo);
+      setTermoBuscado(busca);
       setErro(null);
     } catch (erro) {
+      if (!ativa) return;
+
       console.log(erro);
 
       if (erro.response && erro.response.data && erro.response.data.mensagem) {
@@ -67,32 +86,36 @@ export default function App() {
       }
     }
 
-    setCarregando(false);
-  };
+    setBuscando(false);
+  }, 600);
 
-  const onLimpar = () => {
-    setTermo('');
-    setResultados(null);
-    setErro(null);
+  return () => {
+    clearTimeout(id);
+    ativa = false;
   };
+}, [termo]);
+
+const onLimpar = () => {
+setTermo('');
+};
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.container}>
-        <Cabecalho />
+    <SafeAreaView style={styles.container}>
+      <Cabecalho />
 
         {filmeSelecionado === null ? (
           <View style={styles.conteudo}>
             <Busca
               termo={termo}
               onTermoAlterado={setTermo}
-              onBuscar={onBuscar}
               onLimpar={onLimpar}
+              buscando={buscando}
             />
 
             <View style={styles.conteudo}>
               {carregando ? (
-                <Carregando mensagem={mensagemCarregando} />
+                <Carregando mensagem="Buscando os filmes em alta..." />
               ) : erro ? (
                 <Text style={styles.erro}>{erro}</Text>
               ) : resultados === null ? (
